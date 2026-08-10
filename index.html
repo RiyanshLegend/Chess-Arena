@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magnus AI & Visual Board Editor</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chessboard.js CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+    <style>
+        #board-container {
+            position: relative;
+        }
+        #arrowCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white font-sans flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- Main Container: Flexible side-by-side layout -->
+    <div class="max-w-4xl w-full bg-slate-800 rounded-xl shadow-2xl p-6 border border-slate-700 flex flex-col md:flex-row gap-6">
+        
+        <!-- Left Side: Game Board & Controls -->
+        <div class="flex-1 flex flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-2">
+                <h1 class="text-2xl font-bold tracking-wide text-amber-400">Magnus AI <span class="text-xs bg-amber-500/20 text-amber-300 px-2 py-1 rounded-full border border-amber-500/30">Stockfish Powered</span></h1>
+            </div>
+            
+            <!-- Opening Display Badge -->
+            <div id="openingDisplay" class="w-full text-xs bg-blue-500/10 text-blue-300 border border-blue-500/30 rounded-lg p-2 mb-2 flex items-center justify-between">
+                <span>Opening: <strong id="openingName" class="text-white">Starting Position</strong></span>
+                <span id="openingEco" class="text-slate-400 font-mono">ECO: --</span>
+            </div>
+
+            <div id="status" class="w-full text-sm font-medium text-slate-300 mb-2">Loading Stockfish Engine...</div>
+
+            <!-- Chessboard Container with Arrow Canvas Overlay -->
+            <div id="board-container" class="w-full max-w-[400px] mx-auto shadow-lg rounded-md overflow-hidden relative cursor-pointer">
+                <div id="board" class="w-full h-full"></div>
+                <canvas id="arrowCanvas"></canvas>
+            </div>
+
+            <!-- Controls & Custom Analysis Button -->
+            <div class="mt-4 w-full flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                    <button id="startBtn" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-2 rounded-lg transition shadow text-sm">New Game</button>
+                    <button id="undoBtn" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-3 py-2 rounded-lg transition shadow text-sm">Undo Move</button>
+                    <button id="toggleEditorBtn" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3 py-2 rounded-lg transition shadow text-sm">Your Position</button>
+                </div>
+                <button id="clearArrowsBtn" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-3 py-2 rounded-lg transition shadow text-sm">Clear Arrows</button>
+            </div>
+        </div>
+
+        <!-- Right Side: Interactive Visual Board Editor (Hidden by default) -->
+        <div id="editorPanel" class="hidden flex-1 bg-slate-900 border border-blue-500/30 rounded-xl p-5 flex flex-col justify-between">
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-lg font-bold text-blue-400">Visual Board Editor</h2>
+                    <button id="closeEditorBtn" class="text-slate-400 hover:text-white font-bold text-sm">✕ Close</button>
+                </div>
+                <p class="text-xs text-slate-400 mb-4">Select a piece below, then click any square on the main board to place it. (Must have exactly 1 White King and 1 Black King).</p>
+
+                <!-- Piece Palette Selection using Official Images -->
+                <div class="mb-4">
+                    <div class="text-xs font-semibold text-slate-300 mb-2">White Pieces:</div>
+                    <div class="flex gap-2 mb-3">
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="wK"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/wK.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="wQ"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/wQ.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="wR"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/wR.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="wB"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/wB.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="wN"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/wN.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="wP"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/wP.png" class="w-8 h-8 pointer-events-none"></button>
+                    </div>
+
+                    <div class="text-xs font-semibold text-slate-300 mb-2">Black Pieces & Eraser:</div>
+                    <div class="flex gap-2">
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="bK"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/bK.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="bQ"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/bQ.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="bR"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/bR.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="bB"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/bB.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="bN"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/bN.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-slate-800 border-2 border-slate-700 rounded flex items-center justify-center hover:border-blue-400 p-1" data-piece="bP"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/bP.png" class="w-8 h-8 pointer-events-none"></button>
+                        <button class="palette-btn w-10 h-10 bg-red-950/40 border-2 border-red-900/50 rounded flex items-center justify-center text-xs text-red-400 hover:bg-red-900/40 font-bold" data-piece="delete">Clear</button>
+                    </div>
+                </div>
+
+                <!-- Active Selection Indicator -->
+                <div class="text-xs text-slate-400 bg-slate-800 p-2 rounded mb-4">
+                    Active Tool: <span id="activeToolLabel" class="text-amber-400 font-bold">None (Click a piece above)</span>
+                </div>
+            </div>
+
+            <!-- Analyze Custom Position Action -->
+            <button id="runCustomAnalysisBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg transition shadow text-sm">
+                Analyze This Position (~5-10s)
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Dependencies -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+    <script>
+        let board = null;
+        let game = new Chess();
+        let stockfish = null;
+        let isEngineReady = false;
+        let analysisMode = false; 
+        let editorActive = false;
+        let selectedPalettePiece = null;
+
+        const statusEl = $('#status');
+        const editorPanel = $('#editorPanel');
+        const activeToolLabel = $('#activeToolLabel');
+        const openingNameEl = $('#openingName');
+        const openingEcoEl = $('#openingEco');
+
+        // Arrow drawing variables
+        let arrows = [];
+        let mousedownSquare = null;
+        const canvas = document.getElementById('arrowCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            let boardDiv = $('#board');
+            canvas.width = boardDiv.width();
+            canvas.height = boardDiv.height();
+            redrawArrows();
+        }
+
+        // Built-in Opening Book mapping for real traditional names (e.g. Queen's Pawn Opening, Indian Game, Sicilian Defense, etc.)
+        const openingBook = {
+            "": { name: "Starting Position", eco: "A00" },
+            "e4": { name: "King's Pawn Opening", eco: "B00" },
+            "e4 e5": { name: "King's Pawn Game", eco: "C20" },
+            "e4 e5 Nf3 Nc6": { name: "Open Game / Two Knights / Italian Game Setup", eco: "C40" },
+            "e4 e5 Nf3 Nc6 Bc4": { name: "Italian Game", eco: "C50" },
+            "e4 e5 Nf3 Nc6 Bb5": { name: "Ruy Lopez (Spanish Opening)", eco: "C60" },
+            "e4 c5": { name: "Sicilian Defense", eco: "B20" },
+            "e4 e6": { name: "French Defense", eco: "C00" },
+            "e4 c6": { name: "Caro-Kann Defense", eco: "B10" },
+            "e4 d6": { name: "Pirc Defense", eco: "B07" },
+            "e4 Nf6": { name: "Alekhine's Defense", eco: "B02" },
+            "d4": { name: "Queen's Pawn Opening", eco: "A40" },
+            "d4 d5": { name: "Closed Game / Queen's Gambit Setup", eco: "D00" },
+            "d4 d5 c4": { name: "Queen's Gambit", eco: "D06" },
+            "d4 d5 c4 e6": { name: "Queen's Gambit Declined", eco: "D30" },
+            "d4 d5 c4 dxc4": { name: "Queen's Gambit Accepted", eco: "D20" },
+            "d4 Nf6": { name: "Indian Game", eco: "A45" },
+            "d4 Nf6 c4": { name: "Indian Game / Nimzo-Indian / King's Indian Setup", eco: "A50" },
+            "d4 Nf6 c4 e6": { name: "Nimzo-Indian Defense / Queen's Indian Setup", eco: "E00" },
+            "d4 Nf6 c4 g6": { name: "King's Indian / Grunfeld Defense Setup", eco: "E60" },
+            "c4": { name: "English Opening", eco: "A10" },
+            "Nf3": { name: "Reti Opening", eco: "A04" }
+        };
+
+        function updateOpeningInfo() {
+            let history = game.history();
+            // Check prefixes of move history to match standard classical openings
+            let foundName = "Custom / Unnamed Position";
+            let foundEco = "--";
+
+            for (let i = history.length; i >= 0; i--) {
+                let subHistoryStr = history.slice(0, i).join(" ");
+                if (openingBook[subHistoryStr]) {
+                    foundName = openingBook[subHistoryStr].name;
+                    foundEco = openingBook[subHistoryStr].eco;
+                    break;
+                }
+            }
+
+            if (history.length === 0) {
+                foundName = "Starting Position";
+                foundEco = "A00";
+            }
+
+            openingNameEl.text(foundName);
+            openingEcoEl.text(`ECO: ${foundEco}`);
+        }
+
+        function initEngine() {
+            const stockfishCode = `
+                importScripts('https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js');
+                importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
+            `;
+            const blob = new Blob([stockfishCode], { type: 'application/javascript' });
+            stockfish = new Worker(URL.createObjectURL(blob));
+
+            stockfish.onmessage = function(event) {
+                let message = event.data;
+                
+                if (message === 'uciok') {
+                    stockfish.postMessage('isready');
+                } else if (message === 'readyok') {
+                    isEngineReady = true;
+                    statusEl.text("Magnus is ready. Your move (White)!");
+                }
+
+                if (typeof message === 'string') {
+                    if (analysisMode) {
+                        if (message.startsWith('bestmove')) {
+                            let moveString = message.split(' ')[1];
+                            statusEl.html(`Analysis complete! Best Move: <strong class="text-amber-400 uppercase">${moveString}</strong>`);
+                            analysisMode = false;
+                        }
+                        return;
+                    }
+
+                    if (message.startsWith('bestmove')) {
+                        let moveString = message.split(' ')[1];
+                        if (moveString) {
+                            let sourceSquare = moveString.substring(0, 2);
+                            let targetSquare = moveString.substring(2, 4);
+                            let promotionPiece = moveString.length > 4 ? moveString[4] : 'q';
+
+                            game.move({
+                                from: sourceSquare,
+                                to: targetSquare,
+                                promotion: promotionPiece
+                            });
+
+                            board.position(game.fen());
+                            updateOpeningInfo();
+                            checkGameStatus();
+                        }
+                    }
+                }
+            };
+
+            stockfish.postMessage('uci');
+            stockfish.postMessage('setoption name MultiPV value 3');
+        }
+
+        function makeEngineMove() {
+            if (game.game_over() || !isEngineReady || analysisMode || editorActive) return;
+            
+            statusEl.text("Magnus is thinking...");
+            stockfish.postMessage('position fen ' + game.fen());
+            stockfish.postMessage('go depth 10');
+        }
+
+        function checkGameStatus() {
+            if (game.in_checkmate()) {
+                let winner = game.turn() === 'w' ? 'Black (Magnus)' : 'White (You)';
+                statusEl.text(`CHECKMATE! Game Over. ${winner} wins!`);
+            } else if (game.in_draw()) {
+                statusEl.text("Game over! Drawn position.");
+            } else if (game.in_check()) {
+                let moveColor = (game.turn() === 'b') ? 'Black (Magnus)' : 'White (You)';
+                statusEl.text(`CHECK! ${moveColor}'s turn`);
+                if (game.turn() === 'b') {
+                    setTimeout(makeEngineMove, 200);
+                }
+            } else {
+                let moveColor = (game.turn() === 'b') ? 'Black (Magnus)' : 'White (You)';
+                statusEl.text(`${moveColor}'s turn`);
+                if (game.turn() === 'b') {
+                    setTimeout(makeEngineMove, 200);
+                }
+            }
+        }
+
+        function onDragStart(source, piece, position, orientation) {
+            if (editorActive) return false; 
+            if (game.game_over() || !isEngineReady || analysisMode) return false;
+            if (piece.search(/^b/) !== -1) return false; 
+        }
+
+        function onDrop(source, target) {
+            if (editorActive) return 'snapback';
+            let move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q' 
+            });
+
+            if (move === null) return 'snapback';
+
+            board.position(game.fen());
+            updateOpeningInfo();
+            checkGameStatus();
+        }
+
+        function onSnapEnd() {
+            board.position(game.fen());
+        }
+
+        // --- Arrow Drawing Logic ---
+        function getSquareFromMouseEvent(e) {
+            let offset = $('#board-container').offset();
+            let x = e.pageX - offset.left;
+            let y = e.pageY - offset.top;
+            let size = $('#board').width() / 8;
+            let col = Math.floor(x / size);
+            let row = Math.floor(y / size);
+            if (col < 0 || col > 7 || row < 0 || row > 7) return null;
+            let files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            let ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+            return files[col] + ranks[row];
+        }
+
+        function getSquareCenter(square) {
+            let files = {'a':0, 'b':1, 'c':2, 'd':3, 'e':4, 'f':5, 'g':6, 'h':7};
+            let ranks = {'8':0, '7':1, '6':2, '5':3, '4':4, '3':5, '2':6, '1':7};
+            let size = $('#board').width() / 8;
+            let file = square[0];
+            let rank = square[1];
+            return {
+                x: (files[file] + 0.5) * size,
+                y: (ranks[rank] + 0.5) * size
+            };
+        }
+
+        function drawArrow(from, to, color = 'rgba(180, 80, 30, 0.8)') {
+            let p1 = getSquareCenter(from);
+            let p2 = getSquareCenter(to);
+            if (!p1 || !p2) return;
+
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+
+            let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+            ctx.beginPath();
+            ctx.moveTo(p2.x, p2.y);
+            ctx.lineTo(p2.x - 18 * Math.cos(angle - Math.PI / 6), p2.y - 18 * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(p2.x - 18 * Math.cos(angle + Math.PI / 6), p2.y - 18 * Math.sin(angle + Math.PI / 6));
+            ctx.lineTo(p2.x, p2.y);
+            ctx.fill();
+        }
+
+        function redrawArrows() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            arrows.forEach(arr => {
+                drawArrow(arr.from, arr.to);
+            });
+        }
+
+        $(document).ready(function() {
+            let cfg = {
+                draggable: true,
+                position: 'start',
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd
+            };
+            board = Chessboard('board', cfg);
+            setTimeout(resizeCanvas, 200);
+            $(window).resize(resizeCanvas);
+            updateOpeningInfo();
+
+            $('#board-container').on('mousedown', function(e) {
+                if (e.which !== 1) return;
+                mousedownSquare = getSquareFromMouseEvent(e);
+            });
+
+            $('#board-container').on('mouseup', function(e) {
+                if (e.which !== 1) return;
+                let mouseupSquare = getSquareFromMouseEvent(e);
+
+                if (editorActive) {
+                    if (mouseupSquare && selectedPalettePiece) {
+                        let currentPosition = game.fen().split(' ')[0];
+                        let boardObj = Chessboard.fenToObj(currentPosition);
+
+                        if (selectedPalettePiece === 'delete') {
+                            delete boardObj[mouseupSquare];
+                        } else {
+                            boardObj[mouseupSquare] = selectedPalettePiece;
+                        }
+
+                        let newFen = Chessboard.objToFen(boardObj) + ' w - - 0 1';
+                        game.load(newFen, { skip_validation: true });
+                        board.position(game.fen());
+                        updateOpeningInfo();
+                    }
+                } else {
+                    if (mousedownSquare && mouseupSquare) {
+                        if (mousedownSquare === mouseupSquare) {
+                            arrows = [];
+                        } else {
+                            let existingIndex = arrows.findIndex(a => a.from === mousedownSquare && a.to === mouseupSquare);
+                            if (existingIndex > -1) {
+                                arrows.splice(existingIndex, 1);
+                            } else {
+                                arrows.push({ from: mousedownSquare, to: mouseupSquare });
+                            }
+                        }
+                        redrawArrows();
+                    }
+                }
+                mousedownSquare = null;
+            });
+
+            $('#clearArrowsBtn').on('click', function() {
+                arrows = [];
+                redrawArrows();
+            });
+
+            $('#startBtn').on('click', function() {
+                editorActive = false;
+                analysisMode = false;
+                editorPanel.addClass('hidden');
+                game.reset();
+                board.start();
+                arrows = [];
+                redrawArrows();
+                updateOpeningInfo();
+                statusEl.text("New game started. Your move (White)!");
+            });
+
+            $('#undoBtn').on('click', function() {
+                if (editorActive || analysisMode) return;
+                game.undo();
+                game.undo();
+                board.position(game.fen());
+                arrows = [];
+                redrawArrows();
+                updateOpeningInfo();
+                checkGameStatus();
+            });
+
+            $('#toggleEditorBtn').on('click', function() {
+                editorActive = true;
+                analysisMode = false;
+                editorPanel.removeClass('hidden');
+                statusEl.text("Visual Board Editor Active. Click squares to place pieces.");
+            });
+
+            $('#closeEditorBtn').on('click', function() {
+                editorActive = false;
+                selectedPalettePiece = null;
+                activeToolLabel.text("None (Click a piece above)");
+                editorPanel.addClass('hidden');
+                checkGameStatus();
+            });
+
+            $('.palette-btn').on('click', function() {
+                $('.palette-btn').removeClass('border-blue-400 bg-blue-900/40');
+                $(this).addClass('border-blue-400 bg-blue-900/40');
+                selectedPalettePiece = $(this).data('piece');
+                let nameMap = {
+                    'wK': 'White King', 'wQ': 'White Queen', 'wR': 'White Rook', 'wB': 'White Bishop', 'wN': 'White Knight', 'wP': 'White Pawn',
+                    'bK': 'Black King', 'bQ': 'Black Queen', 'bR': 'Black Rook', 'bB': 'Black Bishop', 'bN': 'Black Knight', 'bP': 'Black Pawn',
+                    'delete': 'Eraser'
+                };
+                activeToolLabel.text(nameMap[selectedPalettePiece] || selectedPalettePiece);
+            });
+
+            $('#runCustomAnalysisBtn').on('click', function() {
+                let fen = game.fen();
+                let whiteKings = (fen.match(/K/g) || []).length;
+                let blackKings = (fen.match(/k/g) || []).length;
+
+                if (whiteKings !== 1 || blackKings !== 1) {
+                    alert("Invalid setup! You must have exactly 1 White King and 1 Black King on the board.");
+                    return;
+                }
+
+                editorActive = false;
+                editorPanel.addClass('hidden');
+                analysisMode = true;
+                arrows = [];
+                redrawArrows();
+                statusEl.text("Studying your custom position deeply (~5-10s)...");
+
+                stockfish.postMessage('position fen ' + game.fen());
+                stockfish.postMessage('go depth 15');
+            });
+
+            initEngine();
+        });
+    </script>
+</body>
+</html>
