@@ -256,7 +256,6 @@
             statusEl.text(`${selectedName} is thinking...`);
             
             if (difficulty === 'noob') {
-                // Low skill level + depth 1 makes the bot play simple/flawed moves
                 stockfish.postMessage('setoption name Skill Level value 0');
                 stockfish.postMessage('position fen ' + game.fen());
                 stockfish.postMessage('go depth 1');
@@ -265,7 +264,6 @@
                 stockfish.postMessage('position fen ' + game.fen());
                 stockfish.postMessage('go depth 4');
             } else {
-                // Magnus Mode: Max Skill Level (20) & Max Depth (20)
                 stockfish.postMessage('setoption name Skill Level value 20');
                 stockfish.postMessage('position fen ' + game.fen());
                 stockfish.postMessage('go depth 20');
@@ -274,24 +272,32 @@
 
         function checkGameStatus() {
             let botName = $("#difficultySelect option:selected").text().split(' ')[0];
-            
+
+            // 1. Check for Checkmate FIRST
             if (game.in_checkmate()) {
-                let winner = game.turn() === 'w' ? `Black (${botName})` : 'White (You)';
-                statusEl.text(`CHECKMATE! Game Over. ${winner} wins!`);
-            } else if (game.in_draw()) {
+                let winner = (game.turn() === 'w') ? `Black (${botName})` : 'White (You)';
+                statusEl.html(`<strong class="text-red-400">CHECKMATE!</strong> ${winner} wins!`);
+                return; // Stop execution immediately so status isn't overwritten
+            } 
+            
+            // 2. Check for Draw / Stalemate
+            if (game.in_draw() || game.in_stalemate() || game.in_threefold_repetition()) {
                 statusEl.text("Game over! Drawn position.");
-            } else if (game.in_check()) {
-                let moveColor = (game.turn() === 'b') ? `Black (${botName})` : 'White (You)';
-                statusEl.text(`CHECK! ${moveColor}'s turn`);
-                if (game.turn() === 'b') {
-                    setTimeout(makeEngineMove, 300);
-                }
+                return;
+            }
+
+            // 3. Handle Ongoing Game & Check Notifications
+            let turnName = (game.turn() === 'b') ? `Black (${botName})` : 'White (You)';
+
+            if (game.in_check()) {
+                statusEl.html(`<strong class="text-amber-400">CHECK!</strong> ${turnName}'s turn`);
             } else {
-                let moveColor = (game.turn() === 'b') ? `Black (${botName})` : 'White (You)';
-                statusEl.text(`${moveColor}'s turn`);
-                if (game.turn() === 'b') {
-                    setTimeout(makeEngineMove, 300);
-                }
+                statusEl.text(`${turnName}'s turn`);
+            }
+
+            // 4. Trigger Bot Move if Black's turn
+            if (game.turn() === 'b') {
+                setTimeout(makeEngineMove, 300);
             }
         }
 
