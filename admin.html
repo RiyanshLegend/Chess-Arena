@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess Arena - Super Admin Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+    <!-- Admin Navigation Header -->
+    <header class="border-b border-amber-500/30 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <span class="text-2xl font-black text-amber-500 tracking-wider">CHESS ARENA</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                    SUPER ADMIN EXCLUSIVE
+                </span>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <div class="text-xs text-right">
+                    <div id="adminUserDisplay" class="font-bold text-amber-400">Owner Account</div>
+                    <div class="text-slate-500">Full Access Override</div>
+                </div>
+                <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-2 rounded-lg border border-slate-700">
+                    Go to Player View
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Admin Dashboard -->
+    <main class="max-w-6xl mx-auto px-4 py-10">
+        
+        <!-- Welcome Hero -->
+        <div class="bg-gradient-to-r from-amber-500/10 via-slate-900 to-slate-900 border border-amber-500/30 rounded-2xl p-8 mb-8 shadow-2xl">
+            <h1 class="text-3xl font-black text-white flex items-center gap-3">
+                <i data-lucide="shield-check" class="w-8 h-8 text-amber-400"></i> Owner Command Center
+            </h1>
+            <p class="text-slate-400 text-sm mt-2 max-w-2xl">
+                As the owner, you have <strong class="text-amber-400">unlimited lifetime free access</strong> to all Pro and Elite features. Use this panel to grant or revoke free premium access for specific GitHub accounts.
+            </p>
+            
+            <div class="mt-6 flex flex-wrap gap-4">
+                <button onclick="overrideMyPlan('ELITE')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-lg text-xs uppercase tracking-wider flex items-center gap-2 transition">
+                    <i data-lucide="crown" class="w-4 h-4"></i> Switch My Plan to Free ELITE
+                </button>
+                <button onclick="overrideMyPlan('PRO')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-2.5 rounded-lg text-xs uppercase tracking-wider flex items-center gap-2 transition">
+                    <i data-lucide="zap" class="w-4 h-4"></i> Switch My Plan to Free PRO
+                </button>
+            </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-8">
+            
+            <!-- Grant Access Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-1">
+                    <i data-lucide="user-plus" class="text-emerald-400"></i> Grant Free Plan to GitHub Account
+                </h2>
+                <p class="text-slate-400 text-xs mb-6">Add any GitHub handle to give them instant free access to all plans.</p>
+
+                <form id="grantAccessForm" onsubmit="handleGrantAccess(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">GitHub Username</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500 text-sm">@</span>
+                            <input type="text" id="targetGithubUser" required placeholder="octocat" 
+                                class="w-full pl-8 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Assign Free Plan</label>
+                        <select id="targetPlan" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:border-amber-500">
+                            <option value="ELITE">ELITE (₹249/mo value - Free)</option>
+                            <option value="PRO">PRO (₹99/mo value - Free)</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-sm transition">
+                        Grant Lifetime Free Access
+                    </button>
+                </form>
+            </div>
+
+            <!-- Whitelisted Accounts Management -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i data-lucide="users" class="text-amber-400"></i> Whitelisted VIP Accounts
+                    </h2>
+                    <span id="vipCount" class="text-xs bg-slate-800 px-2.5 py-1 rounded-full text-slate-400 font-mono">0 Users</span>
+                </div>
+
+                <div class="overflow-y-auto max-h-[300px]">
+                    <ul id="vipUserList" class="space-y-2">
+                        <!-- Rendered by JS -->
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api';
+
+        // REPLACE THIS WITH YOUR EXACT GITHUB USERNAME
+        const MY_SUPER_ADMIN_GITHUB_HANDLE = 'YOUR_GITHUB_USERNAME';
+
+        // Active Session User (Simulated from GitHub Auth)
+        let sessionUser = {
+            githubHandle: localStorage.getItem('chess_arena_gh_user') || MY_SUPER_ADMIN_GITHUB_HANDLE,
+            role: 'SUPER_ADMIN'
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            verifyAdminAccess();
+            loadWhitelistedUsers();
+        });
+
+        // Strict Access Check
+        async function verifyAdminAccess() {
+            document.getElementById('adminUserDisplay').innerText = `@${sessionUser.githubHandle}`;
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/admin/verify?githubHandle=${sessionUser.githubHandle}`);
+                const data = await res.json();
+
+                if (!data.isAdmin) {
+                    alert('ACCESS DENIED: You are not authorized to view the Super Admin homepage.');
+                    window.location.href = 'index.html';
+                }
+            } catch (err) {
+                console.warn('Backend server offline. Ensure server.js is running.');
+            }
+        }
+
+        // Grant Free Plan to a GitHub User
+        async function handleGrantAccess(e) {
+            e.preventDefault();
+            const githubHandle = document.getElementById('targetGithubUser').value.trim();
+            const planType = document.getElementById('targetPlan').value;
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/admin/grant-access`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        adminHandle: sessionUser.githubHandle,
+                        targetHandle: githubHandle,
+                        planType: planType
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    alert(`Success: Free ${planType} plan granted to @${githubHandle}!`);
+                    document.getElementById('targetGithubUser').value = '';
+                    loadWhitelistedUsers();
+                } else {
+                    alert(`Error: ${data.message}`);
+                }
+            } catch (err) {
+                alert(`Server error: ${err.message}`);
+            }
+        }
+
+        // Fetch & Render VIP Whitelist
+        async function loadWhitelistedUsers() {
+            try {
+                const res = await fetch(`${API_BASE_URL}/admin/whitelisted-users?adminHandle=${sessionUser.githubHandle}`);
+                if (res.ok) {
+                    const users = await res.json();
+                    document.getElementById('vipCount').innerText = `${users.length} Users`;
+                    
+                    const listEl = document.getElementById('vipUserList');
+                    listEl.innerHTML = users.map(user => `
+                        <li class="flex items-center justify-between p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="github" class="w-4 h-4 text-slate-400"></i>
+                                <span class="font-bold text-white">@${user.githubHandle}</span>
+                                ${user.githubHandle === MY_SUPER_ADMIN_GITHUB_HANDLE ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded font-bold">OWNER</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="font-bold text-amber-400">${user.plan} (FREE)</span>
+                                ${user.githubHandle !== MY_SUPER_ADMIN_GITHUB_HANDLE ? `
+                                    <button onclick="revokeUserAccess('${user.githubHandle}')" class="text-rose-400 hover:text-rose-300 font-bold text-xs">
+                                        Revoke
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </li>
+                    `).join('');
+                    lucide.createIcons();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Revoke VIP Access
+        async function revokeUserAccess(targetHandle) {
+            if (!confirm(`Are you sure you want to revoke free access for @${targetHandle}?`)) return;
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/admin/revoke-access`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        adminHandle: sessionUser.githubHandle,
+                        targetHandle: targetHandle
+                    })
+                });
+
+                if (res.ok) {
+                    loadWhitelistedUsers();
+                }
+            } catch (err) {
+                alert(`Failed to revoke access: ${err.message}`);
+            }
+        }
+
+        // Quick self-plan override
+        async function overrideMyPlan(planType) {
+            document.getElementById('targetGithubUser').value = sessionUser.githubHandle;
+            document.getElementById('targetPlan').value = planType;
+            document.getElementById('grantAccessForm').requestSubmit();
+        }
+    </script>
+</body>
+</html>
