@@ -30,6 +30,16 @@
         <div class="flex-1 flex flex-col items-center">
             <div class="w-full flex justify-between items-center mb-2">
                 <h1 class="text-2xl font-bold tracking-wide text-amber-400">Magnus AI <span class="text-xs bg-amber-500/20 text-amber-300 px-2 py-1 rounded-full border border-amber-500/30">Stockfish Powered</span></h1>
+                
+                <!-- Bot Selector UI -->
+                <div class="flex items-center gap-1.5 bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-700">
+                    <label for="difficultySelect" class="text-xs font-semibold text-slate-400">Bot:</label>
+                    <select id="difficultySelect" class="bg-transparent text-xs font-bold text-amber-400 focus:outline-none cursor-pointer">
+                        <option value="noob" class="bg-slate-800 text-green-400">Noob Bot (Easy)</option>
+                        <option value="medium" class="bg-slate-800 text-blue-400">Medium Bot</option>
+                        <option value="magnus" class="bg-slate-800 text-amber-400" selected>Magnus Mode (Max Depth 20)</option>
+                    </select>
+                </div>
             </div>
             
             <!-- Opening Display Badge -->
@@ -57,7 +67,7 @@
             </div>
         </div>
 
-        <!-- Right Side: Interactive Visual Board Editor (Hidden by default) -->
+        <!-- Right Side: Interactive Visual Board Editor -->
         <div id="editorPanel" class="hidden flex-1 bg-slate-900 border border-blue-500/30 rounded-xl p-5 flex flex-col justify-between">
             <div>
                 <div class="flex justify-between items-center mb-3">
@@ -66,7 +76,7 @@
                 </div>
                 <p class="text-xs text-slate-400 mb-4">Select a piece below, then click any square on the main board to place it. (Must have exactly 1 White King and 1 Black King).</p>
 
-                <!-- Piece Palette Selection using Official Images -->
+                <!-- Piece Palette Selection -->
                 <div class="mb-4">
                     <div class="text-xs font-semibold text-slate-300 mb-2">White Pieces:</div>
                     <div class="flex gap-2 mb-3">
@@ -96,9 +106,8 @@
                 </div>
             </div>
 
-            <!-- Analyze Custom Position Action -->
             <button id="runCustomAnalysisBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg transition shadow text-sm">
-                Analyze This Position (~5-10s)
+                Analyze This Position (Max Depth 20)
             </button>
         </div>
 
@@ -137,7 +146,6 @@
             redrawArrows();
         }
 
-        // Built-in Opening Book mapping for real traditional names (e.g. Queen's Pawn Opening, Indian Game, Sicilian Defense, etc.)
         const openingBook = {
             "": { name: "Starting Position", eco: "A00" },
             "e4": { name: "King's Pawn Opening", eco: "B00" },
@@ -165,7 +173,6 @@
 
         function updateOpeningInfo() {
             let history = game.history();
-            // Check prefixes of move history to match standard classical openings
             let foundName = "Custom / Unnamed Position";
             let foundEco = "--";
 
@@ -202,7 +209,7 @@
                     stockfish.postMessage('isready');
                 } else if (message === 'readyok') {
                     isEngineReady = true;
-                    statusEl.text("Magnus is ready. Your move (White)!");
+                    statusEl.text("Bot is ready. Your move (White)!");
                 }
 
                 if (typeof message === 'string') {
@@ -217,7 +224,7 @@
 
                     if (message.startsWith('bestmove')) {
                         let moveString = message.split(' ')[1];
-                        if (moveString) {
+                        if (moveString && moveString !== '(none)') {
                             let sourceSquare = moveString.substring(0, 2);
                             let targetSquare = moveString.substring(2, 4);
                             let promotionPiece = moveString.length > 4 ? moveString[4] : 'q';
@@ -237,34 +244,53 @@
             };
 
             stockfish.postMessage('uci');
-            stockfish.postMessage('setoption name MultiPV value 3');
+            stockfish.postMessage('setoption name MultiPV value 1');
         }
 
         function makeEngineMove() {
             if (game.game_over() || !isEngineReady || analysisMode || editorActive) return;
             
-            statusEl.text("Magnus is thinking...");
-            stockfish.postMessage('position fen ' + game.fen());
-            stockfish.postMessage('go depth 10');
+            let difficulty = $('#difficultySelect').val();
+            let selectedName = $("#difficultySelect option:selected").text().split(' ')[0];
+            
+            statusEl.text(`${selectedName} is thinking...`);
+            
+            if (difficulty === 'noob') {
+                // Low skill level + depth 1 makes the bot play simple/flawed moves
+                stockfish.postMessage('setoption name Skill Level value 0');
+                stockfish.postMessage('position fen ' + game.fen());
+                stockfish.postMessage('go depth 1');
+            } else if (difficulty === 'medium') {
+                stockfish.postMessage('setoption name Skill Level value 5');
+                stockfish.postMessage('position fen ' + game.fen());
+                stockfish.postMessage('go depth 4');
+            } else {
+                // Magnus Mode: Max Skill Level (20) & Max Depth (20)
+                stockfish.postMessage('setoption name Skill Level value 20');
+                stockfish.postMessage('position fen ' + game.fen());
+                stockfish.postMessage('go depth 20');
+            }
         }
 
         function checkGameStatus() {
+            let botName = $("#difficultySelect option:selected").text().split(' ')[0];
+            
             if (game.in_checkmate()) {
-                let winner = game.turn() === 'w' ? 'Black (Magnus)' : 'White (You)';
+                let winner = game.turn() === 'w' ? `Black (${botName})` : 'White (You)';
                 statusEl.text(`CHECKMATE! Game Over. ${winner} wins!`);
             } else if (game.in_draw()) {
                 statusEl.text("Game over! Drawn position.");
             } else if (game.in_check()) {
-                let moveColor = (game.turn() === 'b') ? 'Black (Magnus)' : 'White (You)';
+                let moveColor = (game.turn() === 'b') ? `Black (${botName})` : 'White (You)';
                 statusEl.text(`CHECK! ${moveColor}'s turn`);
                 if (game.turn() === 'b') {
-                    setTimeout(makeEngineMove, 200);
+                    setTimeout(makeEngineMove, 300);
                 }
             } else {
-                let moveColor = (game.turn() === 'b') ? 'Black (Magnus)' : 'White (You)';
+                let moveColor = (game.turn() === 'b') ? `Black (${botName})` : 'White (You)';
                 statusEl.text(`${moveColor}'s turn`);
                 if (game.turn() === 'b') {
-                    setTimeout(makeEngineMove, 200);
+                    setTimeout(makeEngineMove, 300);
                 }
             }
         }
@@ -294,7 +320,6 @@
             board.position(game.fen());
         }
 
-        // --- Arrow Drawing Logic ---
         function getSquareFromMouseEvent(e) {
             let offset = $('#board-container').offset();
             let x = e.pageX - offset.left;
@@ -478,10 +503,11 @@
                 analysisMode = true;
                 arrows = [];
                 redrawArrows();
-                statusEl.text("Studying your custom position deeply (~5-10s)...");
+                statusEl.text("Studying position deeply at Max Depth 20...");
 
+                stockfish.postMessage('setoption name Skill Level value 20');
                 stockfish.postMessage('position fen ' + game.fen());
-                stockfish.postMessage('go depth 15');
+                stockfish.postMessage('go depth 20');
             });
 
             initEngine();
